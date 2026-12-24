@@ -1,0 +1,63 @@
+'use strict'
+const {_electron:electron}=require('playwright')
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+const dst=path.resolve(process.env.LUMA_TEST_DEST||'.cache/notebook-e2e')
+const profile=path.join(dst,'profile')
+const launch=()=>electron.launch({executablePath:path.resolve('.cache/linux/electron'),args:['--ozone-platform=headless','--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--user-data-dir='+profile,'.'],timeout:180000})
+async function read(page){return page.evaluate(async()=>{
+ const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})
+ const db=await req(indexedDB.open('lumastage-notebook-v1',2))
+ try{const t=db.transaction(['projects','scenes','images'],'readonly'),projects=await req(t.objectStore('projects').getAll()),scenes=await req(t.objectStore('scenes').getAll()),imgs=await req(t.objectStore('images').getAll())
+ return {projects,scenes,images:imgs.map(({blob,thumb,...i})=>({...i,size:blob.size}))}
+ }finally{db.close()}
+})}
+let app
+async function run(){
+ const errors=[];app=await launch();const page=await app.firstWindow({timeout:120000});page.setDefaultTimeout(180000)
+ page.on('pageerror',e=>{errors.push(e.message);console.log('JS ERROR',e.message)})
+ await page.locator('.nb-home-header h1').waitFor()
+ let data=await read(page);assert.equal(data.projects.length,2)
+ const a=data.scenes.find(s=>s.state.title==='逆光 85mm 已修改'),b=data.scenes.find(s=>s.projectId===a?.projectId&&s.state.title==='全身窗光')
+ assert(a&&b);assert.equal(a.state.cam.mm,85);assert.equal(b.state.cam.mm,50)
+ const imgs=data.images.filter(i=>i.projectId===a.projectId);assert.equal(imgs.length,3)
+ const render=imgs.find(i=>i.kind==='render'),ref=imgs.find(i=>i.name==='动作参考');assert(render&&ref)
+ assert.equal(render.sceneId,a.id);assert.equal(render.snapshot.cam.mm,85);assert.equal(ref.sceneId,a.id)
+ const bytes=await page.evaluate(async iid=>{
+  const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})
+  const db=await req(indexedDB.open('lumastage-notebook-v1',2));const i=await req(db.transaction('images').objectStore('images').get(iid))
+  const a=Array.from(new Uint8Array(await i.blob.arrayBuffer()));db.close();return a
+ },render.id)
+ fs.writeFileSync(path.join(dst,'actual-project-render.png'),Buffer.from(bytes))
+ console.log('PASS persisted scene edits independent after app/process restart; real project render + snapshot',bytes.length)
+ await page.locator('.nb-nav[data-id="'+a.projectId+'"]').click()
+ await page.locator('[data-nb="filter:image"]').click()
+ await page.waitForFunction(()=>document.querySelectorAll('.nb-card[data-card-type=image]').length===3)
+ await page.screenshot({path:path.join(dst,'02-project-with-render.png')})
+ await page.locator('[data-nb="filter:scene"]').click()
+ await page.locator('[data-card="'+b.id+'"] [data-nb=open-scene]').last().click()
+ await page.waitForFunction(()=>document.querySelector('#loading').hidden&&document.querySelector('#title')?.value==='全身窗光')
+ console.log('Opened second scene B')
+ await page.evaluate(()=>{const t=document.querySelector('#title');t.value='全身窗光 第二套';t.dispatchEvent(new Event('change',{bubbles:true}))})
+ await page.waitForFunction(()=>document.querySelector('#nbSaveState').textContent==='已保存')
+ await page.locator('[data-act=notebook]').click()
+ await page.locator('#notebook:not([hidden]) [data-card="'+b.id+'"]').waitFor()
+ await page.locator('[data-nb="filter:image"]').click()
+ await page.locator('[data-card="'+ref.id+'"] [data-nb=use-image]').click()
+ await page.locator('#nb-dialog select[name=scene]').selectOption(a.id)
+ await page.locator('#nb-dialog button[type=submit]').click()
+ await page.locator('#aiModal[open] #aiRef:not([hidden])').waitFor({timeout:300000})
+ assert.match(await page.locator('#aiRefName').innerText(),/动作参考/)
+ assert.equal(await page.locator('#title').inputValue(),'逆光 85mm 已修改')
+ console.log('PASS scene switching and project reference in AI assistant')
+ await page.screenshot({path:path.join(dst,'03-ai-project-reference.png')})
+ await page.locator('#aiClose').click()
+ await app.close();app=null
+ app=await launch();const p2=await app.firstWindow({timeout:120000});p2.setDefaultTimeout(120000)
+ await p2.locator('.nb-home-header h1').waitFor()
+ data=await read(p2);assert.equal(data.scenes.find(s=>s.id===b.id).state.title,'全身窗光 第二套')
+ assert.equal(data.scenes.find(s=>s.id===a.id).state.cam.mm,85)
+ assert.deepEqual(errors,[])
+ fs.writeFileSync(path.join(dst,'summary.json'),JSON.stringify({pass:true,projects:2,scenesInProject:2,imagesInProject:3,sceneIsolation:true,persistenceAfterProcessRestart:true,renderCaptured:true,aiReferenceFromProject:true,gracefulCloseReopen:true,platform:process.platform,electron:await app.evaluate(()=>process.versions.electron),pageErrors:errors},null,2))
+ console.log('PASS graceful close and restart')
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(app)await app.close()})

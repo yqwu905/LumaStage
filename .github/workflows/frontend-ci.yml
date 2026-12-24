@@ -1,0 +1,99 @@
+name: Frontend and scene-contract CI (no UE runtime)
+on:
+  # Public repository approved by owner; standard hosted Linux is free.
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      upload_to_github:
+        description: 'Upload frontend artifact (uses repository storage)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Build frontend
+        run: npm run build
+      - name: Notebook, optics, agent and UE bridge contracts
+        run: |
+          npm run check
+          npm run test:notebook
+          node tests/scene-import.mjs
+          node tests/background-store.mjs
+          node tests/agent.mjs
+          node tests/agent-network.mjs
+          node tests/optics.mjs
+          node tests/ue-contract.mjs
+          node tests/ue-bridge.mjs
+      - name: Validate Windows assembler (synthetic structural fixtures only)
+        working-directory: .
+        run: python3 scripts/test-assemble-windows.py
+      - name: Upload frontend-only build
+        if: ${{ inputs.upload_to_github }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: frontend-only-${{ github.sha }}
+          path: |
+            frontend/dist/
+            frontend/electron/
+            frontend/package.json
+            frontend/licenses/
+          if-no-files-found: error
+          retention-days: 3
+  windows-frontend:
+    # Separate OS-specific check; this is not an Unreal build.
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Build and test Windows frontend contracts
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run test:notebook
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/ue-contract.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/ue-bridge.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Report standard runner capacity (no engine installation)
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{Name='FreeGiB'; Expression={[math]::Round($_.Free/1GB,2)}}
+          if (Test-Path 'C:/Program Files/Epic Games') {
+            Get-ChildItem 'C:/Program Files/Epic Games' -Directory | Select-Object Name
+          } else {
+            Write-Host 'UE5 is not preinstalled in the standard Windows image. This job does not claim a UE build.'
+          }

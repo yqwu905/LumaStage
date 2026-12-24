@@ -1,0 +1,30 @@
+{
+  "name": "lumastage-ue5",
+  "productName": "LumaStage UE5",
+  "version": "2.0.0-ue5.alpha.1",
+  "description": "摄影 Notebook · 多项目多场景与 AI 摄影助手",
+  "author": "LumaStage Studio",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base=./",
+    "preview": "vite preview --host 127.0.0.1",
+    "start": "electron .",
+    "mac": "node -e \"throw new Error('UE5 Windows-first alpha: macOS not built')\"",
+    "check": "node tests/core.mjs",
+    "win": "node -e \"throw new Error('UE5 edition: run scripts/Build-Windows.ps1 from repository root')\"",
+    "test:notebook": "node tests/notebook-store.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
+    "lucide": "0.562.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.1",
+    "playwright": "1.66.1",
+    "fake-indexeddb": "6.2.9"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "FileVersion":3,
+  "EngineAssociation":"5.8",
+  "Category":"Photography",
+  "Description":"LumaStage UE5 native rendering companion",
+  "Modules":[{"Name":"LumaStageUE","Type":"Runtime","LoadingPhase":"Default"}],
+  "Plugins":[{"Name":"glTFRuntime","Enabled":true},{"Name":"Niagara","Enabled":false},{"Name":"OpenXR","Enabled":false},{"Name":"OnlineSubsystem","Enabled":false}]
+}

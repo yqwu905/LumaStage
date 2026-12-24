@@ -1,0 +1,17 @@
+LumaStage avatar geometry, rig and textures
+
+Derived from CC0 1.0 assets by Data Collection AB, Joel Palmius, Jonas Hauquier
+and the MakeHuman community. LumaStage combines adult female shape targets,
+fits and subdivides the geometry, transfers skinning weights, and encodes
+textures for offline display. Seven skinned meshes, 51 editable joints.
+
+https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md
+https://static.makehumancommunity.org/assets/assetpacks/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Avatar assets include the HM08 mesh, shape targets, Mixamo-compatible rig
+and weights, young_asian_female, female_sportsuit01, shoes05, high-poly
+human eyes, brown_eye, eyebrow004, eyelashes01 and ponytail01.
+
+The source distribution includes docs/AVATAR.md and licenses/MPFB-ASSETS.md.
+

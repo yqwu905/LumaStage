@@ -1,0 +1,7 @@
+Lensfun, data/db/mil-nikon.xml. © Lensfun database contributors. Subset and reformatting by LumaStage, 2026-12-23.
+Changes: Nikon Z mount only, retained focal length, PTLens radial coefficients (a,b,c) and crop factor, sorted by focal length. No endorsement implied.
+Source: https://raw.githubusercontent.com/lensfun/lensfun/cc099fe1ccb7a7280eaae70315dd7f11e3cee00b/data/db/mil-nikon.xml
+SHA-256: c8361885b002681e3cee4cf91d47938033f11f5a4d5ff0ef60d062a71cd1a03b
+Original and adapted calibration data licensed CC BY-SA 3.0 Unported.
+https://creativecommons.org/licenses/by-sa/3.0/
+Terms distributed alongside in Lensfun-COPYING.CC_BY-SA_3.0.txt.

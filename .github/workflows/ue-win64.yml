@@ -1,0 +1,117 @@
+name: UE5 Win64 native build (prepared authorized runner)
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Unreal build configuration'
+        required: true
+        default: Development
+        type: choice
+        options:
+          - Development
+          - Shipping
+      allow_public_isolated_runner:
+        description: 'Public repo: confirm isolated disposable Windows runner with no sensitive credentials'
+        type: boolean
+        default: false
+      upload_to_github:
+        description: 'Upload ZIP/logs to GitHub (uses artifact storage; off by default)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: lumastage-ue-win64
+  cancel-in-progress: false
+jobs:
+  compile-cook-assemble:
+    if: github.event.repository.private || inputs.allow_public_isolated_runner
+    # User requested zero paid provisioning. A dedicated self-hosted Windows
+    # runner is required; never run automatically on a billed larger runner.
+    runs-on: [self-hosted, Windows, X64, ue5-windows]
+    timeout-minutes: 180
+    env:
+      UE_ROOT_FROM_REPO: ${{ vars.UE_ROOT }}
+      BUILD_CONFIGURATION: ${{ inputs.configuration }}
+      UE_ARTIFACT_ROOT_FROM_REPO: ${{ vars.UE_ARTIFACT_ROOT }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Resolve licensed UE5 installation and verify toolchain
+        shell: pwsh
+        run: |
+          $Root = if ($env:UE_ROOT_FROM_REPO) { $env:UE_ROOT_FROM_REPO } else { $env:UE_ROOT }
+          if (!$Root) { throw 'Set UE_ROOT repository variable or runner environment; UE is not installed by this workflow.' }
+          ./scripts/Test-UE-Runner.ps1 -UnrealRoot $Root
+          "LUMA_UE_ROOT=$Root" >> $env:GITHUB_ENV
+          $OutputRoot = if ($env:UE_ARTIFACT_ROOT_FROM_REPO) { $env:UE_ARTIFACT_ROOT_FROM_REPO } elseif ($env:UE_ARTIFACT_ROOT) { $env:UE_ARTIFACT_ROOT } else { Join-Path $env:LOCALAPPDATA 'LumaStageCI/artifacts' }
+          $Output = Join-Path $OutputRoot "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $Output -Force | Out-Null
+          "LUMA_ARTIFACT_DIR=$Output" >> $env:GITHUB_ENV
+          "LUMA_BUILD_DIR=${{ runner.temp }}/luma-native-${{ github.run_id }}-${{ github.run_attempt }}" >> $env:GITHUB_ENV
+          Write-Host "Persistent artifacts: $Output"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify and build frontend
+        shell: pwsh
+        working-directory: frontend
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/ue-contract.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run test:notebook
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: UBT + Cook + Stage + Archive Win64
+        shell: pwsh
+        run: |
+          ./scripts/Build-Backend-Windows.ps1 -UnrealRoot $env:LUMA_UE_ROOT -Configuration $env:BUILD_CONFIGURATION -OutputDirectory $env:LUMA_BUILD_DIR
+      - name: Download verified Electron runtime and assemble portable app
+        shell: pwsh
+        run: |
+          $Build = $env:LUMA_BUILD_DIR
+          $Runtime = Join-Path $Build electron-win-x64.zip
+          Invoke-WebRequest -Uri 'https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip' -OutFile $Runtime
+          $Backend = (Get-Content (Join-Path $Build backend-path.txt) -Raw).Trim()
+          $Out = Join-Path $env:LUMA_ARTIFACT_DIR "LumaStage-UE5-Windows-$env:BUILD_CONFIGURATION-$env:GITHUB_SHA.zip"
+          python scripts/assemble-windows.py --backend $Backend --electron $Runtime --receipt (Join-Path $Build backend-build.json) --frontend frontend --out $Out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Preserve logs on runner (even on failure)
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:LUMA_ARTIFACT_DIR -and $env:LUMA_BUILD_DIR) {
+            foreach ($Name in @('uat.log','backend-build.json')) {
+              $File = Join-Path $env:LUMA_BUILD_DIR $Name
+              if (Test-Path $File) { Copy-Item $File $env:LUMA_ARTIFACT_DIR -Force }
+            }
+            Write-Host "Results/logs kept at $env:LUMA_ARTIFACT_DIR"
+          }
+      - name: Upload UAT log and build metadata (optional)
+        if: ${{ always() && inputs.upload_to_github && env.LUMA_ARTIFACT_DIR != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ue-native-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.LUMA_ARTIFACT_DIR }}/uat.log
+            ${{ env.LUMA_ARTIFACT_DIR }}/backend-build.json
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Upload actual Win64 build artifact (GPU acceptance pending)
+        if: ${{ inputs.upload_to_github }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: LumaStage-UE5-Win64-${{ inputs.configuration }}-${{ github.sha }}
+          path: |
+            ${{ env.LUMA_ARTIFACT_DIR }}/*.zip
+            ${{ env.LUMA_ARTIFACT_DIR }}/LumaStage-UE5-Windows-*.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

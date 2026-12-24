@@ -1,0 +1,19 @@
+{
+  "name": "导入样例 · NIKKOR Z 50mm f/1.8 S",
+  "min": 50,
+  "a0": 1.8,
+  "stop0": 16,
+  "dx": false,
+  "model": "ptlens",
+  "crop": 1,
+  "cal": [
+    [
+      50,
+      -0.009,
+      0.026,
+      -0.028
+    ]
+  ],
+  "source": "https://github.com/lensfun/lensfun/blob/cc099fe1ccb7a7280eaae70315dd7f11e3cee00b/data/db/mil-nikon.xml",
+  "credit": "Lensfun contributors. Single entry reformatted under CC BY-SA 3.0. https://creativecommons.org/licenses/by-sa/3.0/"
+}

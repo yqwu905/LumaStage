@@ -1,0 +1,35 @@
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {readSceneImports,readSceneFile} from '../src/scene-import.js'
+import {initial,parseState,addProp} from '../src/state.js'
+import {openNotebook} from '../src/notebook-store.js'
+const db=await openNotebook('scene-import-'+crypto.randomUUID())
+const legacy=new File([await readFile('tests/fixtures/imported-pose-sample.luma.json')],'旧版姿态.luma.json')
+const a=await readSceneFile(legacy)
+const state=initial();state.title='侧光 85mm';state.cam.lens='85-18';state.cam.mm=85;state.cam.roll=16;state.lights[0].power=123;state.lights[0].temp=7100;state.actor.yaw=27;addProp(state,'stool')
+const source=new File([JSON.stringify(state)],'侧光.json')
+const wrong=new File(['{"format":1}'],'损坏.json')
+const big=new File([new Uint8Array(1048577)],'过大.json')
+const unknown=new File(['hello'],'test.blend')
+const from=await db.createProject('来源')
+await db.createScene(from.id,'来源场景',state,'保留笔记')
+const backup=new File([await db.exportProject(from.id)],'来源.lumanb')
+const {entries,errors}=await readSceneImports([legacy,source,wrong,big,unknown,backup])
+assert.equal(entries.length,3);assert.equal(errors.length,3)
+assert.deepEqual(entries[0].state,a)
+assert.deepEqual(entries[1].state,parseState(JSON.stringify(state)))
+assert.equal(entries[2].notes,'保留笔记')
+const dest=await db.createProject('目标')
+const existing=await db.createScene(dest.id,'侧光 85mm')
+const added=await db.importScenes(dest.id,entries), repeated=await db.importScenes(dest.id,[entries[1]])
+assert.equal(new Set([existing,...added,...repeated].map(s=>s.id)).size,5)
+assert.deepEqual((await db.getScene(added[1].id)).state,entries[1].state)
+assert.equal((await db.getScene(existing.id)).state.cam.mm,50)
+assert.equal((await db.getScene(added[2].id)).notes,'保留笔记')
+await assert.rejects(()=>db.importScenes(dest.id,[entries[1],{state:{}}]))
+assert.equal((await db.getProject(dest.id)).scenes.length,5)
+assert.equal((await db.getProject(from.id)).scenes.length,1)
+assert.equal((await db.getProject(dest.id)).images.length,0)
+db.close()
+console.log(JSON.stringify({pass:true,legacyJSON:true,completeParameters:true,backupSceneNotes:true,invalidFilesRejected:3,noOverwrite:true,atomicBatch:true,projectIsolation:true}))

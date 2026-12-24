@@ -1,0 +1,39 @@
+{
+  "parts": [
+    {
+      "name": "suit",
+      "count": 7430,
+      "triangles": 13744
+    },
+    {
+      "name": "shoes",
+      "count": 6550,
+      "triangles": 12256
+    },
+    {
+      "name": "eyes",
+      "count": 4187,
+      "triangles": 8160
+    },
+    {
+      "name": "brows",
+      "count": 444,
+      "triangles": 768
+    },
+    {
+      "name": "lashes",
+      "count": 864,
+      "triangles": 1472
+    },
+    {
+      "name": "hair",
+      "count": 4049,
+      "triangles": 5352
+    },
+    {
+      "name": "skin",
+      "count": 38679,
+      "triangles": 74096
+    }
+  ]
+}

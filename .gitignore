@@ -1,0 +1,29 @@
+# Unreal generated, local IDE and caches
+**/Binaries/
+**/Intermediate/
+**/Saved/
+**/DerivedDataCache/
+.vs/
+*.sln
+*.suo
+*.VC.db
+# Frontend dependencies and local output
+**/node_modules/
+**/.cache/
+**/profile/
+frontend/dist/
+frontend/validation/
+# Build outputs, credentials, local files
+release/
+artifacts/
+*.zip
+*.partial
+*.log
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+ci/.tools/
+**/__pycache__/

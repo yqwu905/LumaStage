@@ -1,0 +1,30 @@
+MediaPipe Tasks Vision and MediaPipe models
+Copyright Google LLC, The MediaPipe Authors
+Apache License 2.0. Full upstream license supplied in LICENSE.
+
+@mediapipe/tasks-vision 0.10.22-rc.20250304
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.22-rc.20250304
+https://github.com/google-ai-edge/mediapipe
+The WASM files and their loaders are supplied unmodified.
+The JS package is bundled by Vite with the application.
+
+Pose Landmarker Full, float16, version 1. Unmodified.
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+https://github.com/google-ai-edge/mediapipe/issues/6306
+https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full
+https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker
+
+Hand Landmarker Full, float16, version 1. Unmodified.
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
+https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
+https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/blob/main/hand_landmarker.task
+
+Checksums are provided in SHA256SUMS.
+
+Test photo in the source archive, and reference overlays in documentation if present
+Rocket-yoga-06-1200px.jpg, Lilianwhite, 2016, CC BY 4.0
+https://commons.wikimedia.org/wiki/File:Rocket-yoga-06-1200px.jpg
+https://creativecommons.org/licenses/by/4.0/
+The original JPEG is unmodified. Documentation previews may be resized and
+annotated with estimated landmarks. No endorsement is implied.
