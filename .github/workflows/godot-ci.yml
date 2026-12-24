@@ -56,6 +56,24 @@ jobs:
           xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 GODOT_MODE=compatibility node tests/godot-render.mjs
           cd ..
           /usr/bin/python3 scripts/check-godot-images.py
+      - name: Export actual posed high-detail avatar from shared frontend
+        working-directory: frontend
+        run: |
+          mkdir -p .cache/linux
+          curl -fL --retry 3 https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip -o .cache/linux.zip
+          unzip -qo .cache/linux.zip -d .cache/linux
+          node tests/godot-avatar-fixture.mjs
+      - name: Real posed avatar in Compatibility and Forward+
+        run: |
+          export GODOT_EXE="$PWD/sdk/Godot_v4.6-stable_linux.x86_64"
+          cd frontend
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 GODOT_MODE=compatibility GODOT_ACTOR=1 GODOT_OUTPUT=validation/godot-actor-compat node tests/godot-render.mjs
+          cd ..
+          /usr/bin/python3 scripts/check-godot-images.py frontend/validation/godot-actor-compat
+          cd frontend
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 GODOT_MODE=forward GODOT_ACTOR=1 GODOT_OUTPUT=validation/godot-actor-forward node tests/godot-render.mjs
+          cd ..
+          /usr/bin/python3 scripts/check-godot-images.py frontend/validation/godot-actor-forward
       - name: Assemble verified Windows portable package
         run: |
           curl -fL --retry 3 https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip -o sdk/electron.zip
