@@ -27,3 +27,4 @@ artifacts/
 *.key
 ci/.tools/
 **/__pycache__/
+Godot/.godot/

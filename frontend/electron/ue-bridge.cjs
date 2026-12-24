@@ -13,7 +13,7 @@ function finiteArray(x,n,lo=-10000,hi=10000){return Array.isArray(x)&&x.length==
 function checkSpec(s){
  const fail=()=>{throw Error('UE 渲染参数错误')}
  const num=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi
- if(!s||s.version!==1||!['lumen','path'].includes(s.mode)||!Number.isInteger(s.samples)||!num(s.samples,1,256))fail()
+ if(!s||s.version!==1||!['lumen','path','forward','compatibility'].includes(s.mode)||!Number.isInteger(s.samples)||!num(s.samples,1,256))fail()
  const c=s.camera,o=s.output,r=s.room
  if(!c||!finiteArray(c.p,3,-100,100)||!finiteArray(c.t,3,-100,100)||Math.hypot(...c.p.map((v,i)=>v-c.t[i]))<.001||!num(c.roll,-360,360)||!num(c.mm,1,5000)||!num(c.aperture,.1,200)||!num(c.focusM,.001,500)||!num(c.filmbackWidth,1,100)||!num(c.filmbackHeight,1,100))fail()
  if(!o||![o.width,o.height,o.rawWidth,o.rawHeight].every(v=>Number.isInteger(v)&&num(v,100,3750))||o.overscan!==1.25||o.rawWidth!==Math.ceil(o.width*1.25)||o.rawHeight!==Math.ceil(o.height*1.25))fail()
@@ -25,16 +25,19 @@ function checkSpec(s){
 async function atomic(file,data){const tmp=file+'.tmp';await fs.writeFile(tmp,data);await fs.rename(tmp,file)}
 class FileRenderBridge{
  constructor({executable,args=[],timeout=300000,runtime='unreal',spawnImpl=spawn}={}){
-  this.exe=executable;this.args=args;this.timeout=timeout;this.expectedRuntime=runtime;this.spawn=spawnImpl;this.child=null;this.root=null;this.current=null;this.dead=false
+  this.exe=executable;this.args=args;this.timeout=timeout;this.expectedRuntime=runtime;this.spawn=spawnImpl;this.child=null;this.root=null;this.current=null;this.dead=false;this.mode=null
  }
  async status(){let available=false;try{available=!!this.exe&&path.isAbsolute(this.exe)&&(await fs.stat(this.exe)).isFile()}catch{}return {available,running:!!this.child&&!this.dead}}
- async start(){
-  if(this.child&&!this.dead)return
-  if(!(await this.status()).available)throw Error('UE5 渲染后端尚未安装，请先按构建说明编译 Windows 后端')
+ async start(mode){
+  if(this.child&&!this.dead&&(this.expectedRuntime!=='godot'||this.mode===mode))return
+  if(this.child)await this.stopProcess()
+  if(!(await this.status()).available)throw Error('渲染后端尚未安装，请先安装对应引擎版本')
   if(this.root)await fs.rm(this.root,{recursive:true,force:true})
   this.root=await fs.mkdtemp(path.join(os.tmpdir(),'LumaStageUE-'))
   await fs.mkdir(path.join(this.root,'jobs'));await fs.mkdir(path.join(this.root,'assets'))
-  this.dead=false;const p=this.spawn(this.exe,[...this.args,'-LumaBridgeDir='+this.root,'-windowed','-ResX=640','-ResY=960','-NoSplash','-NoScreenMessages','-nosound'],{windowsHide:false,stdio:'ignore'})
+  this.dead=false;this.mode=mode;
+  const cli=this.expectedRuntime==='godot'?['--rendering-method',mode==='forward'?'forward_plus':'gl_compatibility','--resolution','400x300','--position','0,0','--','--bridge-dir='+this.root]:['-LumaBridgeDir='+this.root,'-windowed','-ResX=640','-ResY=960','-NoSplash','-NoScreenMessages','-nosound']
+  const p=this.spawn(this.exe,[...this.args,...cli],{windowsHide:false,stdio:'ignore'})
   this.child=p;p.once('error',()=>{if(this.child===p)this.dead=true});p.once('exit',()=>{if(this.child===p)this.dead=true})
  }
  async putAsset(input){
@@ -44,10 +47,10 @@ class FileRenderBridge{
  }
  async render(spec,assets){
   if(this.current)throw Error('UE 正在渲染')
-  const s=checkSpec(spec),task={cancelled:false,id:crypto.randomUUID()};this.current=task
+  const s=checkSpec(spec);if(this.expectedRuntime==='godot'&&!['forward','compatibility'].includes(s.mode))throw Error('Godot 渲染模式无效');if(this.expectedRuntime==='unreal'&&!['lumen','path'].includes(s.mode))throw Error('UE 渲染模式无效');const task={cancelled:false,id:crypto.randomUUID()};this.current=task
   let job
   try{
-   await this.start();if(task.cancelled)throw Error('UE 渲染已取消')
+   await this.start(s.mode);if(task.cancelled)throw Error('UE 渲染已取消')
    job=path.join(this.root,'jobs',task.id);await fs.mkdir(job)
    const avatar=await this.putAsset(assets?.avatar),environment=await this.putAsset(assets?.environment)
    await atomic(path.join(job,'request.json'),JSON.stringify({...s,id:task.id,assets:{avatar,environment}}))

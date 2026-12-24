@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const {complete}=require('./ai-api.cjs')
 const {FileRenderBridge}=require('./ue-bridge.cjs')
-const ue=new FileRenderBridge({executable:process.env.LUMASTAGE_UE_EXE||path.join(process.resourcesPath,'UEBackend','LumaStageUE.exe'),args:process.env.LUMASTAGE_UE_OFFSCREEN==='1'?['-RenderOffscreen']:[]})
+const ue=new FileRenderBridge({executable:process.env.LUMASTAGE_GODOT_EXE||path.join(process.resourcesPath,'GodotBackend','LumaStageGodot.exe'),runtime:'godot',args:[]})
 
 const requests=new Map(),readyNotebook=new Set(),closeRequests=new Map()
 let closeSequence=0
@@ -27,9 +27,9 @@ ipcMain.on('luma-nb:flushed',(e,token,ok)=>{
  const pending=closeRequests.get(e.sender.id)
  if(pending?.token===token)pending.finish(ok===true)
 })
-app.setName('LumaStage UE5')
-if(!process.argv.some(a=>a.startsWith('--user-data-dir=')))app.setPath('userData',path.join(app.getPath('appData'),'LumaStage-UE5'))
-if(process.platform==='win32')app.setAppUserModelId('studio.lumastage.ue5')
+app.setName('LumaStage Godot')
+if(!process.argv.some(a=>a.startsWith('--user-data-dir=')))app.setPath('userData',path.join(app.getPath('appData'),'LumaStage-Godot'))
+if(process.platform==='win32')app.setAppUserModelId('studio.lumastage.godot')
 protocol.registerSchemesAsPrivileged([{scheme:'lumastage',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}])
 const mime={
  '.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript',
@@ -40,7 +40,7 @@ const csp="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src
 function openStage(){
  const w=new BrowserWindow({
   width:1512,height:952,minWidth:1010,minHeight:668,backgroundColor:'#17191d',
-  title:'LumaStage UE5',show:false,autoHideMenuBar:true,
+  title:'LumaStage Godot',show:false,autoHideMenuBar:true,
   ...(process.platform==='win32'?{icon:path.join(__dirname,'AppIcon.ico')}:{}),
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false}
  })

@@ -75,7 +75,7 @@ async function returnNotebook(){
 function menu(){
  $('app').innerHTML=`
  <header>
-  ${btn('notebook','folder-open','Notebook','返回项目笔记','nb-back')}<strong class="brand nb-studio-brand"><span>${icon('aperture')}</span>LumaStage UE5</strong>
+  ${btn('notebook','folder-open','Notebook','返回项目笔记','nb-back')}<strong class="brand nb-studio-brand"><span>${icon('aperture')}</span>LumaStage Godot</strong>
   <input id="title" maxlength="54" aria-label="场景名"><span id="nbSaveState" class="nb-save-state">已保存</span>
   <div class="tools">${btn('undo','undo-2','','撤销  '+undoKey)}${btn('redo','redo-2','','重做  '+redoKey)}${btn('reset','rotate-ccw','','复位整个场景')}</div>
   <div class="spacer"></div>
@@ -91,14 +91,14 @@ function menu(){
  <article>
   <div class="viewbar">
   <div class="tools" id="modes">${btn('mode:translate','move-3d','','移动 · W')}${btn('mode:rotate','rotate-3d','','旋转人物或道具 · E')}${btn('mode:aim','crosshair','','移动相机或灯的目标点 · T')}</div>
-  <div id="layouts"></div><div class="tools ue-tools"><select id="rendererMode" aria-label="摄影渲染引擎"><option value="three">Three.js 交互预览</option><option value="lumen">UE5 Lumen</option><option value="path">UE5 Path Tracing</option></select>${btn('ue-preview','camera','UE 预览','使用 UE5 渲染当前场景')}</div>
+  <div id="layouts"></div><div class="tools ue-tools"><select id="rendererMode" aria-label="摄影渲染引擎"><option value="three">Three.js 交互预览</option><option value="forward">Godot Forward+（高画质）</option><option value="compatibility">Godot Compatibility（兼容）</option></select>${btn('ue-preview','camera','渲染预览','使用 Godot 渲染当前场景')}</div>
   <div class="tools">${btn('grid','grid-2x2','','切换场地网格')}${btn('top','arrow-down-to-line','','俯视布光')}${btn('home','home','','返回透视图')}</div>
   </div>
   <div id="views">
    <canvas id="gl"></canvas>
    <div id="world"><div class="floating lefttitle"><i></i> 布光视图</div><div id="labels"></div>
    <div class="footnote">左键环绕　右键平移　滚轮缩放</div></div>
-   <div id="photo"><div id="frame"><img id="uePhoto" alt="UE5 取景" hidden><div id="thirds"></div><div id="corner"></div></div><div class="floating righttitle"><i></i> 取景器</div>
+   <div id="photo"><div id="frame"><img id="uePhoto" alt="Godot 取景" hidden><div id="thirds"></div><div id="corner"></div></div><div class="floating righttitle"><i></i> 取景器</div>
     ${btn('thirds','scan-line','','切换九宫格','overlayBtn')}<div id="sample"></div><div id="ueStatus"></div></div>
   </div>
   <div class="specs" id="specs"></div>
@@ -223,36 +223,36 @@ function historyUI(){
 function clearUEPreview(){
  if(uePreviewURL)URL.revokeObjectURL(uePreviewURL);uePreviewURL=null
  const e=$('uePhoto');if(e){e.hidden=true;e.removeAttribute('src')}
- const status=$('ueStatus');if(status)status.textContent=rendererMode==='three'?(ueAvailable?'Three.js 预览':'UE5 后端未安装 · Three.js 预览'):'UE5 取景待刷新 · 下方为 Three.js 交互画面'
+ const status=$('ueStatus');if(status)status.textContent=rendererMode==='three'?(ueAvailable?'Three.js 预览':'Godot 后端未安装 · Three.js 预览'):'Godot 取景待刷新 · 下方为 Three.js 交互画面'
 }
 async function renderPhoto(samples,longEdge,{preview=false}={}){
  if(rendererMode==='three')return app.still(samples,longEdge)
- if(!ueAvailable||!window.lumaUE)throw Error('UE5 后端尚不可用，未生成替代图片')
- if(ueRendering)throw Error('UE5 已有渲染任务')
+ if(!ueAvailable||!window.lumaUE)throw Error('Godot 后端尚不可用，未生成替代图片')
+ if(ueRendering)throw Error('Godot 已有渲染任务')
  ueRendering=true
- const snapshot=clone(state),mode=preview?'lumen':rendererMode
+ const snapshot=clone(state),mode=rendererMode
  try{
   const spec=ueRenderSpec(snapshot,{mode,longEdge,samples,focus:app.focus})
   const assets=await app.exportUEGeometry(snapshot)
   if(exportCancel)throw Error('渲染已取消')
-  if($('ueStatus'))$('ueStatus').textContent='UE5 '+mode+' 渲染中…'
+  if($('ueStatus'))$('ueStatus').textContent='Godot '+mode+' 渲染中…'
   const result=await window.lumaUE.render(spec,assets)
   if(exportCancel)throw Error('渲染已取消')
   const blob=await warpUERender(result.bytes,spec)
   if(JSON.stringify(state)===JSON.stringify(snapshot)){
    clearUEPreview();uePreviewURL=URL.createObjectURL(blob)
    const el=$('uePhoto');el.src=uePreviewURL;el.hidden=false
-   $('ueStatus').textContent='UE5 '+(mode==='path'?'Path Tracing':'Lumen')+' · '+spec.output.width+'×'+spec.output.height
+   $('ueStatus').textContent='Godot '+(mode==='forward'?'Forward+':'Compatibility')+' · '+spec.output.width+'×'+spec.output.height
   }
   return blob
  }finally{ueRendering=false}
 }
 async function previewUE(){
- if(rendererMode==='three')return notify('请先选择 UE5 渲染模式')
- if(!ueAvailable)return notify('UE5 后端尚未安装')
+ if(rendererMode==='three')return notify('请先选择 Godot 渲染模式')
+ if(!ueAvailable)return notify('Godot 后端尚未安装')
  locked=true;exportCancel=false
- modal('UE5 取景预览','<p>正在渲染真实三维场景（Lumen）…</p><progress></progress>'+btn('cancel',null,'取消'),false)
- try{await renderPhoto(8,640,{preview:true});notify('UE5 取景已刷新')}
+ modal('Godot 取景预览','<p>正在渲染真实三维场景…</p><progress></progress>'+btn('cancel',null,'取消'),false)
+ try{await renderPhoto(8,640,{preview:true});notify('Godot 取景已刷新')}
  catch(e){notify(e.message,8000)}
  finally{locked=false;$('modal').close()}
 }
@@ -610,7 +610,7 @@ async function openNotebookScene(scene,referenceFile=null,decodedEnvironment=nul
    app=studio(model,{begin,end(){commit();refresh()},move(){clearUEPreview();inspector();specs();drawIcons()},pick,labels,progress,cancelled:()=>exportCancel,loadEnvironment:id=>notebook.db.getAsset(activeScene.projectId,id),environmentStatus:t=>{envStatus=t;const el=$('env-status');if(el)el.textContent=t;if(t.startsWith('背景载入失败'))notify(t,9000)}})
    if(app.software)quality=1;listen()
    ueAvailable=!!(await window.lumaUE?.status().catch(()=>null))?.available
-   rendererMode=ueAvailable?'lumen':'three'
+   rendererMode=ueAvailable?'forward':'three'
    $('rendererMode').value=rendererMode
    for(const opt of $('rendererMode').options)if(opt.value!=='three')opt.disabled=!ueAvailable
    document.querySelector('[data-act="ue-preview"]').disabled=!ueAvailable

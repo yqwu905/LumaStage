@@ -1,7 +1,7 @@
 {
-  "name": "lumastage-ue5",
-  "productName": "LumaStage UE5",
-  "version": "2.0.0-ue5.alpha.1",
+  "name": "lumastage-godot",
+  "productName": "LumaStage Godot",
+  "version": "2.0.0-godot.alpha.1",
   "description": "摄影 Notebook · 多项目多场景与 AI 摄影助手",
   "author": "LumaStage Studio",
   "private": true,
@@ -12,9 +12,9 @@
     "build": "vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "start": "electron .",
-    "mac": "node -e \"throw new Error('UE5 Windows-first alpha: macOS not built')\"",
+    "mac": "node -e \"throw new Error('Godot Windows-first alpha: macOS not built')\"",
     "check": "node tests/core.mjs",
-    "win": "node -e \"throw new Error('UE5 edition: run scripts/Build-Windows.ps1 from repository root')\"",
+    "win": "node -e \"throw new Error('Godot edition: build with scripts/build-godot-windows.py')\"",
     "test:notebook": "node tests/notebook-store.mjs"
   },
   "dependencies": {

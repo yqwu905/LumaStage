@@ -6,7 +6,7 @@ export async function warpUERender(bytes,spec){
  const img=await createImageBitmap(new Blob([bytes],{type:'image/png'}))
  try{
   const {width,height,rawWidth,rawHeight,overscan}=spec.output
-  if(img.width!==rawWidth||img.height!==rawHeight)throw Error('UE 实际取景分辨率与请求不符，不能作为精细照片导出')
+  if(img.width!==rawWidth||img.height!==rawHeight)throw Error('引擎实际取景分辨率与请求不符，不能作为精细照片导出')
   const raw=document.createElement('canvas');raw.width=img.width;raw.height=img.height
   const ctx=raw.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0)
   const out=document.createElement('canvas');out.width=width;out.height=height;const dest=out.getContext('2d')
@@ -21,6 +21,6 @@ export async function warpUERender(bytes,spec){
    }
    dest.putImageData(im,0,0)
   }
-  return await new Promise((res,rej)=>out.toBlob(b=>b?res(b):rej(Error('UE 镜头畸变后处理失败')),'image/png'))
+  return await new Promise((res,rej)=>out.toBlob(b=>b?res(b):rej(Error('引擎镜头畸变后处理失败')),'image/png'))
  }finally{img.close()}
 }

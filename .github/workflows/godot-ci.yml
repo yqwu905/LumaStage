@@ -1,0 +1,63 @@
+name: Godot free Windows export and real render
+on:
+  push:
+    branches: [godot]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Build shared photography frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm run check
+          npm run test:notebook
+          node tests/background-store.mjs
+          node tests/agent.mjs
+          node tests/agent-network.mjs
+          node tests/optics.mjs
+          node tests/ue-contract.mjs
+          node tests/ue-bridge.mjs
+      - name: Download official Godot editor and templates
+        run: |
+          mkdir -p sdk "$HOME/.local/share/godot/export_templates/4.6.stable" artifacts/GodotBackend
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip -o sdk/editor.zip
+          unzip -qo sdk/editor.zip -d sdk
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz -o sdk/templates.tpz
+          unzip -jo sdk/templates.tpz templates/windows_release_x86_64.exe -d "$HOME/.local/share/godot/export_templates/4.6.stable"
+          sdk/Godot_v4.6-stable_linux.x86_64 --version
+      - name: Real Win64 engine export
+        run: |
+          sdk/Godot_v4.6-stable_linux.x86_64 --headless --path Godot --editor --import --quit
+          sdk/Godot_v4.6-stable_linux.x86_64 --headless --path Godot --export-release "Windows Desktop" "$PWD/artifacts/GodotBackend/LumaStageGodot.exe"
+          file artifacts/GodotBackend/LumaStageGodot.exe
+          ls -lh artifacts/GodotBackend
+      - name: Software-rendered Godot images (not a mock)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri python3-pil
+          export GODOT_EXE="$PWD/sdk/Godot_v4.6-stable_linux.x86_64"
+          cd frontend
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 GODOT_MODE=compatibility node tests/godot-render.mjs
+          cd ..
+          /usr/bin/python3 scripts/check-godot-images.py
+      - name: Assemble verified Windows portable package
+        run: |
+          curl -fL --retry 3 https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip -o sdk/electron.zip
+          python3 scripts/build-godot-windows.py --godot-exe artifacts/GodotBackend/LumaStageGodot.exe --electron sdk/electron.zip --out artifacts/LumaStage-Godot-win-x64.zip
+          ls -lh artifacts/LumaStage-Godot-win-x64.zip

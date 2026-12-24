@@ -3,7 +3,7 @@
 import {sensor,profile} from './optics.js'
 import {lensOf,shapes} from './state.js'
 export function ueRenderSpec(s,{mode='lumen',longEdge=720,samples=16,focus}={}){
- if(!['lumen','path'].includes(mode))throw Error('未知 UE 渲染模式')
+ if(!['lumen','path','forward','compatibility'].includes(mode))throw Error('未知 UE 渲染模式')
  if(!Number.isInteger(longEdge)||longEdge<256||longEdge>3000)throw Error('尺寸必须为 256–3000')
  if(!Number.isInteger(samples)||samples<1||samples>256)throw Error('采样数量无效')
  const c=s.cam,[sw,sh]=sensor(c.dx,c.portrait),aspect=sw/sh
